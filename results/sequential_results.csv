@@ -1,0 +1,2 @@
+Version,Stocks,Simulations,Horizon,SimTime_ms,TotalTime_ms,VaR_95,ES_95,Kupiec,Speedup
+Sequential,500,1000000,1,19507.07,19598.80,0.082774,0.114099,PASS,1.00

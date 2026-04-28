@@ -1,0 +1,168 @@
+# ===========================================================================
+# docker-compose.yml — Master + Slave + Dashboard Setup
+# Monte Carlo Risk Engine — naitik00007
+# Improved by: Claude (Anthropic) — April 2026
+# ===========================================================================
+# Usage:
+#   docker-compose up --build                  → build and run all containers
+#   docker-compose up --build -d               → run in background (detached)
+#   docker-compose logs -f master              → follow master logs
+#   docker-compose down                        → stop all containers
+#   docker-compose down -v                     → stop + remove volumes
+# ===========================================================================
+
+version: '3.8'
+
+services:
+
+  # ── SLAVE 1 (rank 1) ───────────────────────────────────────────────────
+  slave1:
+    build: .
+    image: naitik00007/monte-carlo-risk-engine
+    container_name: mpi_slave1
+    hostname: slave1
+    environment:
+      - OMPI_ALLOW_RUN_AS_ROOT=1
+      - OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1
+    networks:
+      mpi_network:
+        aliases:
+          - slave1
+    entrypoint: bash -c "sleep infinity"
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+
+  # ── SLAVE 2 (rank 2) ───────────────────────────────────────────────────
+  slave2:
+    build: .
+    image: naitik00007/monte-carlo-risk-engine
+    container_name: mpi_slave2
+    hostname: slave2
+    environment:
+      - OMPI_ALLOW_RUN_AS_ROOT=1
+      - OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1
+    networks:
+      mpi_network:
+        aliases:
+          - slave2
+    entrypoint: bash -c "sleep infinity"
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+
+  # ── SLAVE 3 (rank 3) ───────────────────────────────────────────────────
+  slave3:
+    build: .
+    image: naitik00007/monte-carlo-risk-engine
+    container_name: mpi_slave3
+    hostname: slave3
+    environment:
+      - OMPI_ALLOW_RUN_AS_ROOT=1
+      - OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1
+    networks:
+      mpi_network:
+        aliases:
+          - slave3
+    entrypoint: bash -c "sleep infinity"
+    restart: on-failure
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo ok"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: '1.0'
+          memory: 512M
+
+  # ── MASTER (rank 0) ────────────────────────────────────────────────────
+  master:
+    build: .
+    image: naitik00007/monte-carlo-risk-engine
+    container_name: mpi_master
+    hostname: master
+    environment:
+      - OMPI_ALLOW_RUN_AS_ROOT=1
+      - OMPI_ALLOW_RUN_AS_ROOT_CONFIRM=1
+    volumes:
+      - results_data:/app/results        # Named volume — shared with dashboard
+    networks:
+      mpi_network:
+        aliases:
+          - master
+    # FIX: Added missing backslashes for mpirun line continuation
+    entrypoint: >
+      bash -c "
+        echo 'Waiting for slaves to be ready...' &&
+        sleep 8 &&
+        echo '========================================================' &&
+        echo ' MASTER NODE STARTING — Monte Carlo Risk Engine' &&
+        echo ' naitik00007/monte-carlo-risk-engine' &&
+        echo '========================================================' &&
+        mpirun --allow-run-as-root \
+          -np 4 \
+          --host master:1,slave1:1,slave2:1,slave3:1 \
+          ./hybrid_engine 100 100000 1 4 &&
+        echo 'MASTER: Simulation complete. Results saved to /app/results'
+      "
+    depends_on:
+      slave1:
+        condition: service_healthy
+      slave2:
+        condition: service_healthy
+      slave3:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 1G
+
+  # ── DASHBOARD (nginx serving results) ─────────────────────────────────
+  dashboard:
+    image: nginx:alpine
+    container_name: monte_carlo_dashboard
+    hostname: dashboard
+    ports:
+      - "8080:80"
+    volumes:
+      - ./dashboard:/usr/share/nginx/html          # Your dashboard HTML/JS/CSS
+      - results_data:/usr/share/nginx/html/results  # Live results from master
+    networks:
+      - mpi_network
+    depends_on:
+      - master
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:80"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+# ── Named Volumes ──────────────────────────────────────────────────────────
+# Shared between master (writes CSVs) and dashboard (reads CSVs)
+volumes:
+  results_data:
+
+# ── Shared Network ─────────────────────────────────────────────────────────
+networks:
+  mpi_network:
+    driver: bridge

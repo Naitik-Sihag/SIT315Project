@@ -1,0 +1,150 @@
+{
+  "stocks": 20,
+  "sims": 1000000,
+  "horizon": 1,
+  "threads": 4,
+  "timestamp": "2026-04-28T11:27:21.063149",
+  "source": "Demo NSE Data",
+  "portfolio": [
+    {
+      "symbol": "RELIANCE",
+      "mu": 0.12,
+      "sigma": 0.22,
+      "weight": 0.160714,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "HDFCBANK",
+      "mu": 0.11,
+      "sigma": 0.19,
+      "weight": 0.133929,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "INFY",
+      "mu": 0.14,
+      "sigma": 0.28,
+      "weight": 0.107143,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "TCS",
+      "mu": 0.1,
+      "sigma": 0.2,
+      "weight": 0.098214,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "ICICIBANK",
+      "mu": 0.13,
+      "sigma": 0.24,
+      "weight": 0.089286,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "BHARTIARTL",
+      "mu": 0.15,
+      "sigma": 0.26,
+      "weight": 0.071429,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "WIPRO",
+      "mu": 0.09,
+      "sigma": 0.23,
+      "weight": 0.0625,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "AXISBANK",
+      "mu": 0.12,
+      "sigma": 0.27,
+      "weight": 0.053571,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "KOTAKBANK",
+      "mu": 0.1,
+      "sigma": 0.21,
+      "weight": 0.044643,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "SBIN",
+      "mu": 0.11,
+      "sigma": 0.29,
+      "weight": 0.035714,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "LT",
+      "mu": 0.13,
+      "sigma": 0.24,
+      "weight": 0.035714,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "HCLTECH",
+      "mu": 0.12,
+      "sigma": 0.25,
+      "weight": 0.017857,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "BAJFINANCE",
+      "mu": 0.16,
+      "sigma": 0.32,
+      "weight": 0.017857,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "MARUTI",
+      "mu": 0.11,
+      "sigma": 0.27,
+      "weight": 0.017857,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "SUNPHARMA",
+      "mu": 0.09,
+      "sigma": 0.23,
+      "weight": 0.008929,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "TITAN",
+      "mu": 0.18,
+      "sigma": 0.3,
+      "weight": 0.008929,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "NESTLEIND",
+      "mu": 0.08,
+      "sigma": 0.18,
+      "weight": 0.008929,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "POWERGRID",
+      "mu": 0.07,
+      "sigma": 0.16,
+      "weight": 0.008929,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "ULTRACEMCO",
+      "mu": 0.1,
+      "sigma": 0.24,
+      "weight": 0.008929,
+      "ltp_inr": null
+    },
+    {
+      "symbol": "ASIANPAINT",
+      "mu": 0.09,
+      "sigma": 0.22,
+      "weight": 0.008929,
+      "ltp_inr": null
+    }
+  ]
+}

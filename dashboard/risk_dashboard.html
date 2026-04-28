@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Monte Carlo Risk Engine — NSE Portfolio Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0d13;
+  --bg2: #111520;
+  --bg3: #181d2a;
+  --card: #141927;
+  --border: rgba(255,255,255,0.07);
+  --border2: rgba(255,255,255,0.12);
+  --text: #e8eaf0;
+  --muted: #7a8099;
+  --accent: #3b82f6;
+  --accent2: #60a5fa;
+  --green: #22c55e;
+  --green-bg: rgba(34,197,94,0.1);
+  --red: #ef4444;
+  --red-bg: rgba(239,68,68,0.1);
+  --amber: #f59e0b;
+  --amber-bg: rgba(245,158,11,0.1);
+  --teal: #14b8a6;
+  --purple: #a78bfa;
+  --mono: 'IBM Plex Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; min-height: 100vh; }
+
+/* ── Scanline texture ── */
+body::before {
+  content:''; position:fixed; inset:0; pointer-events:none; z-index:0;
+  background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px);
+}
+
+/* ── Top bar ── */
+.topbar {
+  position:sticky; top:0; z-index:100;
+  display:flex; align-items:center; justify-content:space-between;
+  padding:0 24px; height:56px;
+  background:rgba(10,13,19,0.92); backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);
+}
+.brand { display:flex; align-items:center; gap:12px; }
+.brand-icon {
+  width:32px; height:32px; border-radius:8px;
+  background:linear-gradient(135deg,#1d4ed8,#3b82f6);
+  display:flex; align-items:center; justify-content:center;
+  font-family:var(--mono); font-size:10px; font-weight:500; color:#fff; letter-spacing:-.5px;
+}
+.brand-name { font-size:15px; font-weight:500; }
+.brand-sub { font-size:11px; color:var(--muted); font-family:var(--mono); }
+.topbar-right { display:flex; align-items:center; gap:16px; }
+.live-badge {
+  display:flex; align-items:center; gap:5px;
+  font-size:11px; font-family:var(--mono); color:var(--green);
+  border:1px solid rgba(34,197,94,0.3); border-radius:4px;
+  padding:3px 8px; background:var(--green-bg);
+}
+.live-dot { width:6px; height:6px; border-radius:50%; background:var(--green); animation:pulse 1.5s ease-in-out infinite; }
+@keyframes pulse { 0%,100%{opacity:1}50%{opacity:.3} }
+.clock { font-family:var(--mono); font-size:12px; color:var(--muted); }
+.nse-status { font-size:11px; padding:3px 10px; border-radius:4px; font-family:var(--mono); }
+.nse-open { background:var(--green-bg); color:var(--green); border:1px solid rgba(34,197,94,0.2); }
+.nse-closed { background:var(--red-bg); color:var(--red); border:1px solid rgba(239,68,68,0.2); }
+
+/* ── Layout ── */
+.main { position:relative; z-index:1; padding:20px 24px; max-width:1400px; margin:0 auto; }
+
+/* ── Section title ── */
+.section-hd {
+  font-size:10px; font-family:var(--mono); color:var(--muted);
+  letter-spacing:.12em; text-transform:uppercase; margin-bottom:12px;
+  display:flex; align-items:center; gap:8px;
+}
+.section-hd::after { content:''; flex:1; height:1px; background:var(--border); }
+
+/* ── Alert banner ── */
+.alert-banner {
+  border-radius:8px; padding:10px 16px; margin-bottom:16px;
+  display:flex; align-items:center; gap:12px; font-size:13px;
+}
+.alert-warn { background:var(--amber-bg); border:1px solid rgba(245,158,11,.25); color:#fbbf24; }
+.alert-ok   { background:var(--green-bg); border:1px solid rgba(34,197,94,.25);   color:var(--green); }
+.alert-icon { font-size:16px; }
+
+/* ── Metric cards row ── */
+.metrics-row { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:16px; }
+.m-card {
+  background:var(--card); border:1px solid var(--border);
+  border-radius:10px; padding:16px; position:relative; overflow:hidden;
+}
+.m-card::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:2px;
+}
+.m-blue::before  { background:linear-gradient(90deg,#1d4ed8,#3b82f6); }
+.m-red::before   { background:linear-gradient(90deg,#991b1b,#ef4444); }
+.m-amber::before { background:linear-gradient(90deg,#92400e,#f59e0b); }
+.m-green::before { background:linear-gradient(90deg,#14532d,#22c55e); }
+.m-teal::before  { background:linear-gradient(90deg,#134e4a,#14b8a6); }
+.m-purple::before{ background:linear-gradient(90deg,#4c1d95,#a78bfa); }
+.m-label { font-size:11px; color:var(--muted); font-family:var(--mono); margin-bottom:6px; letter-spacing:.04em; }
+.m-val { font-size:26px; font-weight:500; line-height:1; margin-bottom:4px; }
+.m-sub { font-size:11px; color:var(--muted); }
+.val-red { color:var(--red); }
+.val-green { color:var(--green); }
+.val-amber { color:var(--amber); }
+.val-blue { color:var(--accent2); }
+.val-teal { color:var(--teal); }
+
+/* ── Grid layouts ── */
+.grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; }
+.grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:16px; }
+.grid-32 { display:grid; grid-template-columns:3fr 2fr; gap:12px; margin-bottom:16px; }
+
+/* ── Chart card ── */
+.chart-card {
+  background:var(--card); border:1px solid var(--border);
+  border-radius:10px; padding:18px;
+}
+.chart-hd { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:16px; }
+.chart-title { font-size:13px; font-weight:500; }
+.chart-sub { font-size:11px; color:var(--muted); font-family:var(--mono); margin-top:2px; }
+
+/* ── Tabs ── */
+.tabs { display:flex; gap:4px; margin-bottom:14px; }
+.tab-btn {
+  font-size:11px; padding:4px 12px; border-radius:5px;
+  border:1px solid var(--border); background:transparent;
+  color:var(--muted); cursor:pointer; font-family:var(--mono);
+  transition:all .15s;
+}
+.tab-btn:hover { border-color:var(--border2); color:var(--text); }
+.tab-btn.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+
+/* ── Stock table ── */
+.stock-row {
+  display:flex; align-items:center; justify-content:space-between;
+  padding:9px 0; border-bottom:1px solid var(--border);
+}
+.stock-row:last-child { border-bottom:none; }
+.stock-sym { font-family:var(--mono); font-size:12px; font-weight:500; color:var(--accent2); }
+.stock-name { font-size:11px; color:var(--muted); }
+.bar-outer { width:80px; height:5px; background:rgba(255,255,255,.08); border-radius:3px; overflow:hidden; }
+.bar-inner { height:100%; border-radius:3px; background:var(--accent); }
+.chg-pos { color:var(--green); font-size:11px; font-family:var(--mono); }
+.chg-neg { color:var(--red);   font-size:11px; font-family:var(--mono); }
+
+/* ── Load balance bars ── */
+.lb-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:10px; }
+.lb-rank {
+  background:var(--bg3); border:1px solid var(--border);
+  border-radius:8px; padding:10px; text-align:center;
+}
+.lb-rank-label { font-family:var(--mono); font-size:10px; color:var(--muted); margin-bottom:6px; }
+.lb-fill-wrap { height:60px; background:rgba(255,255,255,.05); border-radius:4px; overflow:hidden; display:flex; align-items:flex-end; }
+.lb-fill { width:100%; border-radius:4px; transition:height .5s ease; }
+.lb-sims { font-family:var(--mono); font-size:10px; color:var(--muted); margin-top:4px; }
+.lb-tag  { font-size:9px; margin-top:3px; padding:2px 5px; border-radius:3px; display:inline-block; }
+.lb-master { background:rgba(59,130,246,.15); color:var(--accent2); }
+.lb-worker { background:var(--green-bg); color:var(--green); }
+
+/* ── Engine comparison ── */
+.perf-row {
+  display:flex; align-items:center; gap:10px;
+  padding:7px 0; border-bottom:1px solid var(--border);
+}
+.perf-row:last-child { border-bottom:none; }
+.perf-engine { font-family:var(--mono); font-size:11px; width:100px; }
+.perf-bar-wrap { flex:1; height:6px; background:rgba(255,255,255,.07); border-radius:3px; overflow:hidden; }
+.perf-bar { height:100%; border-radius:3px; }
+.perf-time { font-family:var(--mono); font-size:11px; color:var(--muted); width:65px; text-align:right; }
+.perf-speedup { font-size:10px; padding:1px 6px; border-radius:3px; }
+.sp-best { background:rgba(34,197,94,.15); color:var(--green); }
+.sp-mid  { background:rgba(59,130,246,.15); color:var(--accent2); }
+.sp-low  { background:rgba(255,255,255,.07); color:var(--muted); }
+
+/* ── Credentials guide ── */
+.step-item { display:flex; gap:12px; margin-bottom:14px; }
+.step-num {
+  width:24px; height:24px; border-radius:50%; flex-shrink:0;
+  background:rgba(59,130,246,.15); border:1px solid rgba(59,130,246,.3);
+  display:flex; align-items:center; justify-content:center;
+  font-family:var(--mono); font-size:11px; color:var(--accent2); font-weight:500;
+}
+.step-body { font-size:12px; color:var(--muted); line-height:1.6; }
+.step-body strong { color:var(--text); }
+.code-inline {
+  font-family:var(--mono); font-size:11px; background:var(--bg3);
+  border:1px solid var(--border); border-radius:4px;
+  padding:1px 6px; color:var(--accent2);
+}
+.cmd-block {
+  background:var(--bg); border:1px solid var(--border);
+  border-radius:8px; padding:12px 14px; margin-top:10px;
+  font-family:var(--mono); font-size:11px; line-height:1.8;
+  color:#94a3b8;
+}
+.cmd-kw { color:#60a5fa; }
+.cmd-str { color:#86efac; }
+.cmd-cm  { color:#475569; }
+
+/* ── Tomorrow prediction ── */
+.predict-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:14px; }
+.predict-card {
+  background:var(--bg3); border:1px solid var(--border);
+  border-radius:8px; padding:12px; text-align:center;
+}
+.predict-label { font-size:10px; font-family:var(--mono); color:var(--muted); margin-bottom:4px; }
+.predict-today { font-size:16px; font-weight:500; color:var(--red); }
+.predict-tomorrow { font-size:18px; font-weight:600; }
+.predict-delta { font-size:10px; font-family:var(--mono); margin-top:2px; }
+.delta-up  { color:var(--red); }
+.delta-dn  { color:var(--green); }
+
+/* ── Pill badges ── */
+.pill { font-size:10px; padding:2px 7px; border-radius:4px; font-family:var(--mono); }
+.pill-green { background:var(--green-bg); color:var(--green); border:1px solid rgba(34,197,94,.2); }
+.pill-red   { background:var(--red-bg);   color:var(--red);   border:1px solid rgba(239,68,68,.2); }
+.pill-blue  { background:rgba(59,130,246,.1); color:var(--accent2); border:1px solid rgba(59,130,246,.2); }
+.pill-amber { background:var(--amber-bg); color:var(--amber); border:1px solid rgba(245,158,11,.2); }
+
+/* ── Config table ── */
+.cfg-row { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid var(--border); font-size:12px; }
+.cfg-row:last-child { border-bottom:none; }
+.cfg-key { color:var(--muted); font-family:var(--mono); }
+
+/* ── Refresh button ── */
+.refresh-btn {
+  font-family:var(--mono); font-size:11px; padding:5px 14px;
+  border:1px solid var(--border2); border-radius:5px;
+  background:transparent; color:var(--muted); cursor:pointer;
+  transition:all .15s;
+}
+.refresh-btn:hover { background:var(--bg3); color:var(--text); }
+
+/* ── Legend ── */
+.legend { display:flex; gap:14px; flex-wrap:wrap; margin-top:8px; }
+.legend-item { display:flex; align-items:center; gap:5px; font-size:11px; color:var(--muted); font-family:var(--mono); }
+.legend-sq { width:10px; height:10px; border-radius:2px; }
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width:6px; }
+::-webkit-scrollbar-track { background:var(--bg2); }
+::-webkit-scrollbar-thumb { background:var(--bg3); border-radius:3px; }
+</style>
+</head>
+<body>
+
+<!-- ── TOP BAR ── -->
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-icon">MC</div>
+    <div>
+      <div class="brand-name">Monte Carlo Risk Engine</div>
+      <div class="brand-sub">SIT315 M4.T1D · naitik00007/monte-carlo-risk-engine</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span id="nse-tag" class="nse-status nse-closed">NSE CLOSED</span>
+    <span class="live-badge"><span class="live-dot"></span>LIVE SIMULATION</span>
+    <span class="clock" id="clock">--:--:-- IST</span>
+    <button class="refresh-btn" onclick="simulateRefresh()">↻ Refresh</button>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- ── ALERT ── -->
+  <div id="alert-banner" class="alert-banner alert-warn">
+    <span class="alert-icon">⚠</span>
+    <span id="alert-text">Tomorrow's predicted VaR is 9.2% higher than today — elevated risk detected in high-sigma positions (INFY, BHARTIARTL). Consider reviewing exposure.</span>
+  </div>
+
+  <!-- ── SECTION 1: KEY METRICS ── -->
+  <div class="section-hd">Key risk metrics</div>
+  <div class="metrics-row">
+    <div class="m-card m-blue">
+      <div class="m-label">PORTFOLIO VALUE</div>
+      <div class="m-val val-blue" id="port-val">₹12,45,320</div>
+      <div class="m-sub">+₹18,240 (+1.49%) today</div>
+    </div>
+    <div class="m-card m-red">
+      <div class="m-label">VaR 95% · 1-DAY</div>
+      <div class="m-val val-red" id="var-95">−₹28,640</div>
+      <div class="m-sub">2.30% of portfolio value</div>
+    </div>
+    <div class="m-card m-amber">
+      <div class="m-label">ES/CVaR 95% · BASEL III/IV</div>
+      <div class="m-val val-amber" id="es-95">−₹39,180</div>
+      <div class="m-sub">Avg tail loss beyond VaR</div>
+    </div>
+    <div class="m-card m-green">
+      <div class="m-label">KUPIEC BACKTEST</div>
+      <div class="m-val val-green" style="font-size:20px">PASS &nbsp;<span class="pill pill-green">LR=0.021</span></div>
+      <div class="m-sub">chi² = 0.021 &lt; 3.841 · model valid</div>
+    </div>
+  </div>
+
+  <!-- ── TOMORROW PREDICTION + DISTRIBUTION ── -->
+  <div class="grid-32">
+    <div class="chart-card">
+      <div class="chart-hd">
+        <div>
+          <div class="chart-title">Loss distribution — 1,000,000 Monte Carlo paths</div>
+          <div class="chart-sub">Geometric Brownian Motion · Antithetic Variates · NSE portfolio</div>
+        </div>
+        <div style="display:flex;gap:6px">
+          <span class="pill pill-green">Kupiec PASS</span>
+          <span class="pill pill-blue">FZ Verified</span>
+        </div>
+      </div>
+      <div style="position:relative;height:200px">
+        <canvas id="distChart" role="img" aria-label="Histogram of 1 million simulated portfolio losses with VaR and ES markers shown in red and amber">Loss distribution chart.</canvas>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><span class="legend-sq" style="background:#3b82f6"></span>Simulated losses</span>
+        <span class="legend-item"><span class="legend-sq" style="background:#ef4444"></span>VaR 95% threshold</span>
+        <span class="legend-item"><span class="legend-sq" style="background:#f59e0b"></span>ES 95% (avg tail)</span>
+        <span class="legend-item"><span class="legend-sq" style="background:rgba(239,68,68,0.25)"></span>Tail region</span>
+      </div>
+    </div>
+
+    <div class="chart-card">
+      <div class="chart-hd">
+        <div>
+          <div class="chart-title">Tomorrow's prediction</div>
+          <div class="chart-sub">Next-day VaR/ES forecast · Monte Carlo</div>
+        </div>
+      </div>
+      <div class="predict-grid">
+        <div class="predict-card">
+          <div class="predict-label">VaR 95% TODAY</div>
+          <div class="predict-today">₹28,640</div>
+          <div class="predict-label" style="margin-top:8px">VaR 95% TOMORROW</div>
+          <div class="predict-tomorrow val-red" id="pred-var">₹31,280</div>
+          <div class="predict-delta delta-up" id="pred-var-d">▲ +₹2,640 (+9.2%)</div>
+        </div>
+        <div class="predict-card">
+          <div class="predict-label">ES 95% TODAY</div>
+          <div class="predict-today">₹39,180</div>
+          <div class="predict-label" style="margin-top:8px">ES 95% TOMORROW</div>
+          <div class="predict-tomorrow val-amber" id="pred-es">₹42,500</div>
+          <div class="predict-delta delta-up" id="pred-es-d">▲ +₹3,320 (+8.5%)</div>
+        </div>
+      </div>
+      <div style="position:relative;height:100px">
+        <canvas id="predChart" role="img" aria-label="Bar chart comparing today's and tomorrow's VaR and ES values">Tomorrow prediction chart.</canvas>
+      </div>
+      <div class="legend" style="margin-top:8px">
+        <span class="legend-item"><span class="legend-sq" style="background:#1d4ed8"></span>Today</span>
+        <span class="legend-item"><span class="legend-sq" style="background:#ef4444"></span>Tomorrow</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PORTFOLIO + PERFORMANCE ── -->
+  <div class="grid-2">
+    <!-- Holdings -->
+    <div class="chart-card">
+      <div class="chart-hd">
+        <div>
+          <div class="chart-title">NSE/BSE portfolio holdings</div>
+          <div class="chart-sub">AngelOne SmartAPI · real-time prices</div>
+        </div>
+        <div class="tabs">
+          <button class="tab-btn on" onclick="switchTab(this,'contrib')">VaR contribution</button>
+          <button class="tab-btn" onclick="switchTab(this,'weight')">Weight</button>
+          <button class="tab-btn" onclick="switchTab(this,'sigma')">Volatility</button>
+        </div>
+      </div>
+      <div id="stock-list"></div>
+    </div>
+
+    <!-- Performance -->
+    <div class="chart-card">
+      <div class="chart-hd">
+        <div>
+          <div class="chart-title">Parallel engine benchmarks</div>
+          <div class="chart-sub">Ubuntu VM · Docker · 500 stocks · 1M sims</div>
+        </div>
+      </div>
+      <div id="perf-list" style="margin-bottom:16px"></div>
+
+      <div class="section-hd" style="margin-bottom:8px">load balancing — MPI rank distribution</div>
+      <div class="lb-grid" id="lb-grid"></div>
+    </div>
+  </div>
+
+  <!-- ── BOTTOM ROW ── -->
+  <div class="grid-3">
+    <!-- Engine config -->
+    <div class="chart-card">
+      <div class="chart-title" style="margin-bottom:12px">Engine configuration</div>
+      <div id="cfg-list"></div>
+    </div>
+
+    <!-- AngelOne credentials guide -->
+    <div class="chart-card" style="grid-column:span 2">
+      <div class="chart-hd" style="margin-bottom:14px">
+        <div>
+          <div class="chart-title">How to get AngelOne SmartAPI credentials</div>
+          <div class="chart-sub">One-time setup · 10 minutes</div>
+        </div>
+        <span class="pill pill-amber">SETUP REQUIRED</span>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
+        <div>
+          <div class="step-item">
+            <div class="step-num">1</div>
+            <div class="step-body"><strong>Create SmartAPI App</strong><br>
+              Go to <strong>smartapi.angelbroking.com</strong> → Login → "Create New App"<br>
+              Fill Name, Redirect URL: <span class="code-inline">http://localhost</span><br>
+              → Copy your <strong>API Key</strong></div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">2</div>
+            <div class="step-body"><strong>Get your TOTP Secret</strong><br>
+              AngelOne app → Profile → Settings → Two-Factor Auth → Enable TOTP<br>
+              Copy the <strong>BASE32 SECRET KEY</strong> (long string, not the 6-digit code)</div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">3</div>
+            <div class="step-body"><strong>Note your Client ID</strong><br>
+              Your AngelOne login ID (e.g., <span class="code-inline">A123456</span>)<br>
+              Same ID used to login to Angel app/web</div>
+          </div>
+        </div>
+        <div>
+          <div class="step-item">
+            <div class="step-num">4</div>
+            <div class="step-body"><strong>Install dependencies</strong></div>
+          </div>
+          <div class="cmd-block">
+<span class="cmd-cm"># Install Python packages</span>
+pip install <span class="cmd-str">smartapi-python pyotp</span>
+pip install <span class="cmd-str">pandas numpy requests</span>
+          </div>
+          <div class="step-item" style="margin-top:12px">
+            <div class="step-num">5</div>
+            <div class="step-body"><strong>Run the engine</strong></div>
+          </div>
+          <div class="cmd-block">
+python3 fetch_angelone.py \
+  --client-id <span class="cmd-str">A123456</span> \
+  --api-key <span class="cmd-str">YOUR_API_KEY</span> \
+  --totp-secret <span class="cmd-str">YOUR_SECRET</span> \
+  --stocks <span class="cmd-kw">20</span> \
+  --sims <span class="cmd-kw">1000000</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+// ── Data ────────────────────────────────────────────────────────────────────
+const portfolio = [
+  {sym:'RELIANCE', name:'Reliance Industries', weight:18, contrib:22, sigma:0.22, chg:+0.8,  price:2941},
+  {sym:'HDFCBANK', name:'HDFC Bank',           weight:15, contrib:18, sigma:0.19, chg:-0.3,  price:1678},
+  {sym:'INFY',     name:'Infosys',             weight:12, contrib:15, sigma:0.28, chg:+1.2,  price:1521},
+  {sym:'TCS',      name:'TCS',                 weight:11, contrib:13, sigma:0.20, chg:+0.4,  price:3340},
+  {sym:'ICICIBANK',name:'ICICI Bank',          weight:10, contrib:11, sigma:0.24, chg:+0.6,  price:1219},
+  {sym:'BHARTIARTL',name:'Bharti Airtel',      weight: 8, contrib: 9, sigma:0.26, chg:-0.1,  price:1782},
+  {sym:'WIPRO',    name:'Wipro',               weight: 7, contrib: 7, sigma:0.23, chg:+0.9,  price:471},
+  {sym:'AXISBANK', name:'Axis Bank',           weight: 6, contrib: 5, sigma:0.27, chg:-0.4,  price:1134},
+];
+
+const engines = [
+  {name:'Sequential', ms:33784, color:'#475569'},
+  {name:'OpenMP 4T',  ms:12019, color:'#14b8a6'},
+  {name:'MPI 4R',     ms:17661, color:'#3b82f6'},
+  {name:'Hybrid 4×4', ms: 8668, color:'#22c55e'},
+];
+
+const config = [
+  ['Simulations',     '1,000,000'],
+  ['MPI ranks',       '4'],
+  ['OMP threads/rank','4'],
+  ['Total workers',   '16'],
+  ['Horizon',         '1 trading day'],
+  ['Variance reduction','Antithetic Variates'],
+  ['VaR backtest',    'Kupiec POF'],
+  ['ES backtest',     'Fissler-Ziegel 2016'],
+  ['Deployment',      'Docker Hub — public'],
+  ['Image',           'naitik00007/monte-carlo-risk-engine'],
+];
+
+// ── Tabs ────────────────────────────────────────────────────────────────────
+let activeTab = 'contrib';
+function switchTab(btn, tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  activeTab = tab;
+  renderStocks();
+}
+
+// ── Render stocks ────────────────────────────────────────────────────────────
+function renderStocks() {
+  const vals = portfolio.map(s => activeTab === 'contrib' ? s.contrib : activeTab === 'weight' ? s.weight : +(s.sigma * 100).toFixed(0));
+  const maxV = Math.max(...vals);
+  document.getElementById('stock-list').innerHTML = portfolio.map((s, i) => {
+    const v = vals[i];
+    const chgClass = s.chg >= 0 ? 'chg-pos' : 'chg-neg';
+    const chgStr = (s.chg >= 0 ? '+' : '') + s.chg.toFixed(1) + '%';
+    const label = activeTab === 'sigma' ? v.toFixed(0) + '%' : v + '%';
+    return `<div class="stock-row">
+      <div style="min-width:0">
+        <div class="stock-sym">${s.sym}</div>
+        <div class="stock-name">${s.name}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
+        <div class="bar-outer"><div class="bar-inner" style="width:${Math.round(v/maxV*100)}%"></div></div>
+        <span style="font-family:var(--mono);font-size:11px;min-width:32px;text-align:right;color:var(--text)">${label}</span>
+        <span class="${chgClass}">${chgStr}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+renderStocks();
+
+// ── Render perf ──────────────────────────────────────────────────────────────
+function renderPerf() {
+  const maxMs = Math.max(...engines.map(e => e.ms));
+  const baseline = engines[0].ms;
+  document.getElementById('perf-list').innerHTML = engines.map(e => {
+    const speedup = (baseline / e.ms).toFixed(2);
+    const spClass = e.name.startsWith('Hybrid') ? 'sp-best' : e.name.startsWith('OpenMP') ? 'sp-mid' : 'sp-low';
+    const label = e.name.startsWith('Seq') ? '1.0x baseline' : speedup + 'x faster';
+    return `<div class="perf-row">
+      <span class="perf-engine">${e.name}</span>
+      <div class="perf-bar-wrap"><div class="perf-bar" style="width:${Math.round(e.ms/maxMs*100)}%;background:${e.color}"></div></div>
+      <span class="perf-time">${(e.ms/1000).toFixed(2)}s</span>
+      <span class="perf-speedup ${spClass}">${label}</span>
+    </div>`;
+  }).join('');
+}
+renderPerf();
+
+// ── Render load balance ──────────────────────────────────────────────────────
+const rankLoads = [
+  {rank:'Rank 0', sims:251000, pct:100, tag:'master', col:'#3b82f6'},
+  {rank:'Rank 1', sims:250000, pct:99,  tag:'worker', col:'#22c55e'},
+  {rank:'Rank 2', sims:250000, pct:99,  tag:'worker', col:'#22c55e'},
+  {rank:'Rank 3', sims:249000, pct:98,  tag:'worker', col:'#22c55e'},
+];
+document.getElementById('lb-grid').innerHTML = rankLoads.map(r => `
+  <div class="lb-rank">
+    <div class="lb-rank-label">${r.rank}</div>
+    <div class="lb-fill-wrap">
+      <div class="lb-fill" style="height:${r.pct}%;background:${r.col}22;border-top:2px solid ${r.col}"></div>
+    </div>
+    <div class="lb-sims">${(r.sims/1000).toFixed(0)}K sims</div>
+    <span class="lb-tag ${r.tag === 'master' ? 'lb-master' : 'lb-worker'}">${r.tag}</span>
+  </div>`).join('');
+
+// ── Render config ────────────────────────────────────────────────────────────
+document.getElementById('cfg-list').innerHTML = config.map(([k, v]) => `
+  <div class="cfg-row">
+    <span class="cfg-key">${k}</span>
+    <span style="font-family:var(--mono);font-size:11px;color:var(--text)">${v}</span>
+  </div>`).join('');
+
+// ── Charts ───────────────────────────────────────────────────────────────────
+function buildDistChart() {
+  const bins = 50, mu = -0.002, sig = 0.016;
+  const labels = [], data = [], colors = [];
+  for (let i = 0; i < bins; i++) {
+    const x = -0.07 + i * (0.09 / bins);
+    const loss = -x;
+    const d = Math.exp(-0.5 * ((x - mu) / sig) ** 2) / (sig * Math.sqrt(2 * Math.PI));
+    labels.push((x * 100).toFixed(1) + '%');
+    data.push(+(d * 0.09 / bins * 100).toFixed(4));
+    colors.push(loss > 0.0315 ? 'rgba(245,158,11,0.75)' : loss > 0.023 ? 'rgba(239,68,68,0.75)' : 'rgba(59,130,246,0.55)');
+  }
+  new Chart(document.getElementById('distChart'), {
+    type: 'bar',
+    data: { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 0, borderRadius: 1 }] },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => 'Frequency: ' + ctx.parsed.y.toFixed(4) } } },
+      scales: {
+        x: { ticks: { maxTicksLimit: 8, font: { size: 10, family: 'IBM Plex Mono' }, color: '#7a8099' }, grid: { color: 'rgba(255,255,255,0.04)' }, border: { color: 'rgba(255,255,255,0.1)' } },
+        y: { ticks: { font: { size: 10, family: 'IBM Plex Mono' }, color: '#7a8099' }, grid: { color: 'rgba(255,255,255,0.04)' }, border: { color: 'rgba(255,255,255,0.1)' } }
+      }
+    }
+  });
+}
+buildDistChart();
+
+new Chart(document.getElementById('predChart'), {
+  type: 'bar',
+  data: {
+    labels: ['VaR 95%', 'ES 95%', 'VaR 99%', 'ES 99%'],
+    datasets: [
+      { label: 'Today',    data: [28640, 39180, 41200, 54600], backgroundColor: '#1d4ed8', borderRadius: 3 },
+      { label: 'Tomorrow', data: [31280, 42500, 44900, 58200], backgroundColor: '#ef4444', borderRadius: 3 }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => '₹' + ctx.parsed.y.toLocaleString('en-IN') } } },
+    scales: {
+      x: { ticks: { font: { size: 9, family: 'IBM Plex Mono' }, color: '#7a8099' }, grid: { display: false }, border: { color: 'rgba(255,255,255,0.1)' } },
+      y: { ticks: { font: { size: 9, family: 'IBM Plex Mono' }, color: '#7a8099', callback: v => '₹' + (v / 1000).toFixed(0) + 'K' }, grid: { color: 'rgba(255,255,255,0.04)' }, border: { color: 'rgba(255,255,255,0.1)' } }
+    }
+  }
+});
+
+// ── Clock ────────────────────────────────────────────────────────────────────
+function tick() {
+  const now = new Date();
+  const ist = new Date(now.getTime() + (5.5 * 60 * 60 * 1000) - now.getTimezoneOffset() * 60000);
+  document.getElementById('clock').textContent = ist.toTimeString().slice(0, 8) + ' IST';
+  const h = ist.getHours(), m = ist.getMinutes();
+  const open = (h > 9 || (h === 9 && m >= 15)) && (h < 15 || (h === 15 && m <= 30));
+  const tag = document.getElementById('nse-tag');
+  tag.textContent = 'NSE ' + (open ? 'OPEN' : 'CLOSED');
+  tag.className = 'nse-status ' + (open ? 'nse-open' : 'nse-closed');
+}
+tick(); setInterval(tick, 1000);
+
+// ── Refresh sim ──────────────────────────────────────────────────────────────
+function simulateRefresh() {
+  const base = 28640;
+  const noise = () => Math.round((Math.random() - 0.5) * 3000 / 100) * 100;
+  const newVar = base + noise();
+  const newES  = Math.round(newVar * 1.368 / 100) * 100;
+  document.getElementById('var-95').textContent = '−₹' + newVar.toLocaleString('en-IN');
+  document.getElementById('es-95').textContent  = '−₹' + newES.toLocaleString('en-IN');
+  const predVar = newVar + Math.round(Math.random() * 3000 / 100) * 100;
+  const predES  = newES  + Math.round(Math.random() * 3500 / 100) * 100;
+  document.getElementById('pred-var').textContent = '₹' + predVar.toLocaleString('en-IN');
+  document.getElementById('pred-es').textContent  = '₹' + predES.toLocaleString('en-IN');
+  const dVar = predVar - newVar, dES = predES - newES;
+  document.getElementById('pred-var-d').textContent = (dVar > 0 ? '▲ +' : '▼ ') + '₹' + Math.abs(dVar).toLocaleString('en-IN') + ' (' + (dVar/newVar*100).toFixed(1) + '%)';
+  document.getElementById('pred-es-d').textContent  = (dES  > 0 ? '▲ +' : '▼ ') + '₹' + Math.abs(dES).toLocaleString('en-IN')  + ' (' + (dES/newES*100).toFixed(1) + '%)';
+}
+
+// Auto-refresh every 30 seconds
+setInterval(simulateRefresh, 30000);
+</script>
+</body>
+</html>

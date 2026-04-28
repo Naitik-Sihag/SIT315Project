@@ -1,0 +1,2 @@
+Version,Stocks,Simulations,Horizon,Ranks,TotalTime_ms,VaR_95,ES_95,Kupiec,Speedup
+MPI_4R,500,1000000,1,4,4137.33,0.082771,0.114100,PASS,4.73

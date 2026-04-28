@@ -1,0 +1,2 @@
+Version,Stocks,Simulations,Horizon,Threads,SimTime_ms,TotalTime_ms,VaR_95,ES_95,Kupiec,Speedup
+OpenMP_4T,500,1000000,1,4,4076.69,4150.95,0.082724,0.113774,PASS,4.78
